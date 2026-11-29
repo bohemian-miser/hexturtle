@@ -28,6 +28,12 @@ details { color: var(--muted); }
 details code { color: var(--fg); }
 main { position: relative; min-height: 0; }
 canvas { width: 100%; height: 100%; display: block; }
+#view { touch-action: none; cursor: grab; }
+#view.panning { cursor: grabbing; }
+#view:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; }
+#zoom button { width: 30px; height: 30px; padding: 0; font-size: 15px; line-height: 1; }
+#zoom button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
 #over { position: absolute; inset: 0; pointer-events: none; }
 @media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: auto 60vh; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
 </style>
@@ -58,8 +64,17 @@ canvas { width: 100%; height: 100%; display: block; }
     <p>Colours follow the pieces <code>main</code> is written in.</p>
   </details>
 </aside>
-<main><canvas id="view"></canvas><canvas id="over"></canvas></main>
+<main>
+  <canvas id="view" tabindex="0" aria-label="Drawing"></canvas><canvas id="over"></canvas>
+  <div id="zoom">
+    <button data-view="follow" aria-pressed="false" aria-label="Follow the turtle" title="Follow the turtle">◎</button>
+    <button data-view="in" aria-label="Zoom in" title="Zoom in">+</button>
+    <button data-view="out" aria-label="Zoom out" title="Zoom out">−</button>
+    <button data-view="fit" aria-label="Fit the drawing" title="Fit the drawing">⤢</button>
+  </div>
+</main>
 <script src="hexturtle.js"></script>
+<script src="view.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
