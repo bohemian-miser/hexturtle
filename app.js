@@ -104,7 +104,7 @@
     const upTo = Math.min(shown, n);
     // hexagons, coloured by the piece of main they belong to
     if (k > 3) {
-      ctx.globalAlpha = 0.45;
+      ctx.globalAlpha = Number(css.getPropertyValue('--fill')) || 0.45;
       for (let i = 0; i < upTo; i++) {
         ctx.fillStyle = COLOURS[run.piece[i] % COLOURS.length];
         ctx.beginPath();
@@ -166,8 +166,9 @@
     for (const m of mirror.querySelectorAll('i')) m.remove();
     if (!hover || !run || !view) return;
     const { q, r } = run.path, { k, ox, oy } = view, rs = hover.ranges;
-    octx.globalAlpha = 0.75;
-    octx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg');
+    const css = getComputedStyle(document.documentElement);
+    octx.globalAlpha = Number(css.getPropertyValue('--veil')) || 0.75;
+    octx.fillStyle = css.getPropertyValue('--bg');
     octx.fillRect(0, 0, w, h);
     octx.globalAlpha = 1;
     if (k > 3) {
