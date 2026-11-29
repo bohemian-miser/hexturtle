@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hexturtle</title>
+<meta name="color-scheme" content="light dark">
+<style>
+:root { --bg: #f5f6f4; --fg: #1b2320; --muted: #5d6963; --line: #d3dad5; --panel: #ffffff; --accent: #1f7a55; --err: #b3261e; --path: #1b2320; --grid: #e4e9e5; }
+@media (prefers-color-scheme: dark) { :root { --bg: #131816; --fg: #e3e8e4; --muted: #96a39c; --line: #2d3732; --panel: #1a211e; --accent: #5cc496; --err: #ff8a80; --path: #f2f5f3; --grid: #232b27; } }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, sans-serif; display: grid; grid-template-columns: minmax(280px, 420px) 1fr; }
+aside { padding: 14px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid var(--line); min-height: 0; overflow: auto; }
+h1 { font-size: 18px; margin: 0; }
+textarea { width: 100%; flex: 1; min-height: 220px; resize: vertical; font: 13px/1.5 ui-monospace, monospace; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+button, select { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+input[type=range] { flex: 1; min-width: 80px; }
+#status { font-variant-numeric: tabular-nums; }
+#error { color: var(--err); white-space: pre-wrap; }
+details { color: var(--muted); }
+details code { color: var(--fg); }
+main { position: relative; min-height: 0; }
+canvas { width: 100%; height: 100%; display: block; }
+@media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: auto 60vh; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<aside>
+  <h1>hexturtle</h1>
+  <div class="row">
+    <select id="examples" aria-label="Examples"><option value="">Examples…</option></select>
+    <button id="share">Copy link</button>
+  </div>
+  <textarea id="program" spellcheck="false" aria-label="Program"></textarea>
+  <div id="error"></div>
+  <div class="row">
+    <button id="play">Play</button>
+    <button id="step">Step</button>
+    <button id="end">End</button>
+    <button id="reset">Start</button>
+    <input id="speed" type="range" min="0" max="100" value="45" aria-label="Speed">
+  </div>
+  <div id="status"></div>
+  <details>
+    <summary>Language</summary>
+    <p>The turtle sits in a hexagon with a heading. Each letter turns it, then moves it one hexagon:</p>
+    <p><code>L</code> 120° left, <code>l</code> 60° left, <code>S</code> straight, <code>r</code> 60° right, <code>R</code> 120° right.</p>
+    <p><code>name = …</code> defines a piece. <code>name</code> draws it, <code>name'</code> draws it backwards, <code>~name</code> draws its mirror image, <code>name*3</code> repeats it. Brackets group: <code>(L S R)*2</code>. The piece called <code>main</code> is drawn, or the last one defined. <code>#</code> starts a comment.</p>
+    <p>Colours follow the pieces <code>main</code> is written in.</p>
+  </details>
+</aside>
+<main><canvas id="view"></canvas></main>
+<script src="hexturtle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
