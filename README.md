@@ -4,6 +4,8 @@ A turtle on a grid of hexagons, and a small language for the paths it draws.
 
 Open `index.html` in a browser; there is no build step. `Copy link` puts the program in the URL.
 
+The strand crosses each hexagon from the middle of the edge it comes in by to the middle of the edge it leaves by. Point at a letter in the program to see the hexagons it draws, or at a piece's name to see what that piece draws; point at a hexagon to see its letter.
+
 ## Language
 
 The turtle sits in a hexagon with a heading. Each letter turns it, then moves it one hexagon.
@@ -37,7 +39,7 @@ main = A*3
 
 ## Files
 
-- `hexturtle.js`: the language and the walk. No DOM; also loads in Node.
+- `hexturtle.js`: the language, the walk, and which letter of the program drew each hexagon. No DOM; also loads in Node.
 - `app.js`: the page.
 - `test.js`: `node test.js`.
 

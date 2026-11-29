@@ -13,7 +13,8 @@
   const LETTER = { 2: 'L', 1: 'l', 0: 'S', '-1': 'r', '-2': 'R' };
   const MAX = 3000000;
 
-  function tokenize(text) {
+  /** Tokens of text, each with `at`: its offset in the program, given that text starts at offset `base`. */
+  function tokenize(text, base) {
     const out = [];
     const re = /\s+|([A-Za-z_][A-Za-z0-9_]*)|(\*\s*\d+)|([()'~])/y;
     let i = 0;
@@ -21,15 +22,18 @@
       re.lastIndex = i;
       const m = re.exec(text);
       if (!m) throw new Error(`unexpected "${text[i]}"`);
+      if (m[1]) out.push({ t: 'word', v: m[1], at: base + i });
       i = re.lastIndex;
-      if (m[1]) out.push({ t: 'word', v: m[1] });
-      else if (m[2]) out.push({ t: 'rep', v: Number(m[2].slice(1)) });
+      if (m[2]) out.push({ t: 'rep', v: Number(m[2].slice(1)) });
       else if (m[3]) out.push({ t: m[3] });
     }
     return out;
   }
 
-  /** A body as a list of items: { kind: 'letters' | 'call' | 'group', ..., mirror, reverse, repeat }. */
+  /**
+   * A body as a list of items: { kind: 'letters' | 'call' | 'group', ..., mirror, reverse, repeat }.
+   * Letters and calls carry `at`, the offset in the program of their first character.
+   */
   function parseBody(tokens, names) {
     let i = 0;
     const seq = (closing) => {
@@ -49,8 +53,8 @@
           item = { kind: 'group', items: inner };
         } else if (tok.t === 'word') {
           i++;
-          if (names.has(tok.v)) item = { kind: 'call', name: tok.v };
-          else if (/^[LlSrR]+$/.test(tok.v)) item = { kind: 'letters', turns: [...tok.v].map((c) => TURN[c]) };
+          if (names.has(tok.v)) item = { kind: 'call', name: tok.v, at: tok.at };
+          else if (/^[LlSrR]+$/.test(tok.v)) item = { kind: 'letters', turns: [...tok.v].map((c) => TURN[c]), at: tok.at };
           else throw new Error(`"${tok.v}" is not defined and is not made of the letters L l S r R`);
         } else throw new Error(`unexpected ${tok.t === 'rep' ? '*' : tok.t}`);
         item.mirror = mirror; item.reverse = false; item.repeat = 1;
@@ -69,31 +73,48 @@
     return items;
   }
 
-  /** The program's pieces: { defs: Map name -> items, main: name }. Throws with a line number on a mistake. */
+  /**
+   * The program's pieces: { defs: Map name -> items, main: name, names: Map name -> offset of the name where it is defined }.
+   * Throws with a line number on a mistake.
+   */
   function parse(text) {
-    const lines = text.split('\n').map((l) => l.replace(/#.*/, ''));
+    // comments are blanked, not cut, so an offset here is an offset in the text as typed
+    const clean = text.replace(/#.*/g, (c) => ' '.repeat(c.length));
     const raw = [];
-    lines.forEach((line, n) => {
-      if (!line.trim()) return;
-      const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/.exec(line);
-      if (m) raw.push({ name: m[1], body: m[2], line: n + 1 });
-      else if (raw.length && raw[raw.length - 1].line === n) { raw[raw.length - 1].body += ' ' + line; raw[raw.length - 1].line = n + 1; }
-      else raw.push({ name: 'main', body: line, line: n + 1, bare: true });
+    let start = 0;
+    clean.split('\n').forEach((line, n) => {
+      const end = start + line.length;
+      const last = raw[raw.length - 1];
+      const m = /^(\s*)([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
+      if (!line.trim()) { /* blank */ }
+      else if (m) raw.push({ name: m[2], at: start + m[1].length, from: start + m[0].length, to: end, line: n + 1 });
+      else if (last && last.line === n) { last.to = end; last.line = n + 1; }
+      else raw.push({ name: 'main', at: -1, from: start, to: end, line: n + 1 });
+      start = end + 1;
     });
     if (!raw.length) throw new Error('nothing to draw');
-    const names = new Set(raw.map((r) => r.name));
-    const defs = new Map();
+    const known = new Set(raw.map((r) => r.name));
+    const defs = new Map(), names = new Map();
     for (const r of raw) {
-      try { defs.set(r.name, parseBody(tokenize(r.body), names)); } catch (e) { throw new Error(`line ${r.line}: ${e.message}`); }
+      try { defs.set(r.name, parseBody(tokenize(clean.slice(r.from, r.to), r.from), known)); } catch (e) { throw new Error(`line ${r.line}: ${e.message}`); }
+      if (r.at >= 0) names.set(r.name, r.at); else names.delete(r.name);
     }
-    return { defs, main: defs.has('main') ? 'main' : raw[raw.length - 1].name };
+    return { defs, main: defs.has('main') ? 'main' : raw[raw.length - 1].name, names };
   }
 
-  /** The turns of the main piece, and for each turn which top-level item of main it came from. */
+  /**
+   * The turns of the main piece. For turn i:
+   *   piece[i]  which top-level item of main it came from (labels[piece[i]] names it);
+   *   src[i]    the offset in the program of the letter that made it.
+   * uses: Map from the offset of a piece's name where it is used to { name, ranges }, ranges being the
+   * turns drawn through that use as [start, end, start, end, …], end exclusive.
+   */
   function expand(prog) {
     const turns = [];
     const piece = [];
+    const src = [];
     const labels = [];
+    const uses = new Map();
     const active = new Set();
     let top = -1;
     const emit = (items, mirror, reverse) => {
@@ -102,15 +123,22 @@
         const m = mirror !== it.mirror, r = reverse !== it.reverse;
         for (let k = 0; k < it.repeat; k++) {
           if (it.kind === 'letters') {
-            const ts = r ? [...it.turns].reverse() : it.turns;
-            for (const t of ts) { turns.push(m !== r ? -t : t); piece.push(top); }
+            const len = it.turns.length;
+            for (let j = 0; j < len; j++) {
+              const c = r ? len - 1 - j : j, t = it.turns[c];
+              turns.push(m !== r ? -t : t); piece.push(top); src.push(it.at + c);
+            }
             if (turns.length > MAX) throw new Error(`more than ${MAX} hexagons`);
           } else if (it.kind === 'group') emit(it.items, m, r);
           else {
             if (active.has(it.name)) throw new Error(`"${it.name}" is defined in terms of itself`);
             active.add(it.name);
+            const from = turns.length;
             emit(prog.defs.get(it.name), m, r);
             active.delete(it.name);
+            let use = uses.get(it.at);
+            if (!use) uses.set(it.at, use = { name: it.name, ranges: [] });
+            addRange(use.ranges, from, turns.length);
           }
         }
       }
@@ -124,7 +152,39 @@
     } else {
       main.forEach((it, i) => { top = i; labels.push(describe(it)); emit([it], false, false); });
     }
-    return { turns, piece, labels };
+    return { turns, piece, labels, src, uses, names: prog.names, main: prog.main };
+  }
+
+  /** Appends [from, to) to a flat list of ranges in increasing order, joining it to the last one when they touch. */
+  function addRange(ranges, from, to) {
+    if (to <= from) return;
+    if (ranges.length && ranges[ranges.length - 1] === from) ranges[ranges.length - 1] = to;
+    else ranges.push(from, to);
+  }
+
+  /**
+   * What the character at `offset` of the program draws, given expand()'s result:
+   * { from, to, ranges }, or null if it draws nothing. from..to is the letter or the name the
+   * character is part of. A letter draws one turn each time its piece is used; a name where it is used
+   * draws the turns of that use; a name where it is defined draws the turns of every use.
+   */
+  function drawnBy(e, offset) {
+    let from = offset, to = offset + 1;
+    const ranges = [];
+    const inName = (at, name) => offset >= at && offset < at + name.length && (from = at, to = at + name.length, true);
+    const use = [...e.uses].find(([at, u]) => inName(at, u.name));
+    const def = use ? null : [...e.names].find(([name, at]) => inName(at, name));
+    if (use) ranges.push(...use[1].ranges);
+    else if (def && def[0] === e.main) addRange(ranges, 0, e.turns.length);
+    else if (def) {
+      const spans = [];
+      for (const u of e.uses.values()) if (u.name === def[0]) for (let i = 0; i < u.ranges.length; i += 2) spans.push([u.ranges[i], u.ranges[i + 1]]);
+      spans.sort((a, b) => a[0] - b[0]);
+      for (const [a, b] of spans) addRange(ranges, a, b);
+    } else {
+      for (let i = 0; i < e.src.length; i++) if (e.src[i] === offset) addRange(ranges, i, i + 1);
+    }
+    return ranges.length ? { from, to, ranges } : null;
   }
 
   function describe(it, bare) {
@@ -152,7 +212,7 @@
 
   const wordOf = (turns) => turns.map((t) => LETTER[t]).join('');
 
-  const api = { TURN, parse, expand, walk, wordOf };
+  const api = { TURN, parse, expand, walk, wordOf, drawnBy };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.hexturtle = api;
 })(typeof self !== 'undefined' ? self : this);

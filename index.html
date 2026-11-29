@@ -11,9 +11,13 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, sans-serif; display: grid; grid-template-columns: minmax(280px, 420px) 1fr; }
-aside { padding: 14px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid var(--line); min-height: 0; overflow: auto; }
+aside { position: relative; padding: 14px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid var(--line); min-height: 0; overflow: auto; }
 h1 { font-size: 18px; margin: 0; }
-textarea { width: 100%; flex: 1; min-height: 220px; resize: vertical; font: 13px/1.5 ui-monospace, monospace; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+textarea, #mirror { font: 13px/1.5 ui-monospace, monospace; padding: 8px; }
+textarea { width: 100%; flex: 1; min-height: 220px; resize: vertical; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; }
+/* the program again, laid out exactly as the textarea lays it out and invisible on top of it, to find the character under the mouse */
+#mirror { position: absolute; margin: 0; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; color: transparent; pointer-events: none; user-select: none; }
+#mirror i { position: absolute; border-radius: 2px; background: var(--accent); opacity: 0.35; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 button, select { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); cursor: pointer; }
 button:hover { border-color: var(--accent); }
@@ -24,6 +28,7 @@ details { color: var(--muted); }
 details code { color: var(--fg); }
 main { position: relative; min-height: 0; }
 canvas { width: 100%; height: 100%; display: block; }
+#over { position: absolute; inset: 0; pointer-events: none; }
 @media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: auto 60vh; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
 </style>
 </head>
@@ -35,6 +40,7 @@ canvas { width: 100%; height: 100%; display: block; }
     <button id="share">Copy link</button>
   </div>
   <textarea id="program" spellcheck="false" aria-label="Program"></textarea>
+  <pre id="mirror" aria-hidden="true"></pre>
   <div id="error"></div>
   <div class="row">
     <button id="play">Play</button>
@@ -52,7 +58,7 @@ canvas { width: 100%; height: 100%; display: block; }
     <p>Colours follow the pieces <code>main</code> is written in.</p>
   </details>
 </aside>
-<main><canvas id="view"></canvas></main>
+<main><canvas id="view"></canvas><canvas id="over"></canvas></main>
 <script src="hexturtle.js"></script>
 <script src="app.js"></script>
 </body>
